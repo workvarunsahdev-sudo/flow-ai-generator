@@ -223,6 +223,7 @@ body {
   justify-content: center;
   height: 100%;
   touch-action: none;
+  cursor: pointer;
 }
 
 .joystick-zone::after {

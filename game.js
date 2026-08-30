@@ -25,7 +25,6 @@
     toast: $('toast'),
     screenStart: $('screen-start'),
     screenOver: $('screen-over'),
-    screenDesktop: $('screen-desktop'),
     touchControls: $('touch-controls'),
     overTitle: $('over-title'),
     overMsg: $('over-msg'),
@@ -54,8 +53,6 @@
 
   const moveInput = { x: 0, y: 0 };
   const aimInput = { x: 0, y: 0 };
-
-  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
   let player = null;
   let guests = [];
@@ -1046,7 +1043,7 @@
   // ─── Touch input ──────────────────────────────────────────────────
 
   function createJoystick(zoneEl, knobEl, maxRadius, output) {
-    const state = { touchId: null };
+    const state = { pointerId: null };
 
     function center() {
       const r = zoneEl.getBoundingClientRect();
@@ -1065,46 +1062,46 @@
     }
 
     function reset() {
-      state.touchId = null;
+      state.pointerId = null;
       output.x = 0;
       output.y = 0;
       knobEl.style.transform = 'translate(-50%, -50%)';
     }
 
-    zoneEl.addEventListener('touchstart', (e) => {
+    function onPointerDown(e) {
+      if (state.pointerId !== null) return;
+      state.pointerId = e.pointerId;
+      zoneEl.setPointerCapture(e.pointerId);
+      const { cx, cy } = center();
+      setKnob(e.clientX - cx, e.clientY - cy);
       e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (state.touchId !== null) continue;
-        state.touchId = t.identifier;
-        const { cx, cy } = center();
-        setKnob(t.clientX - cx, t.clientY - cy);
-      }
-    }, { passive: false });
-
-    zoneEl.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier !== state.touchId) continue;
-        const { cx, cy } = center();
-        setKnob(t.clientX - cx, t.clientY - cy);
-      }
-    }, { passive: false });
-
-    function endTouch(e) {
-      for (const t of e.changedTouches) {
-        if (t.identifier === state.touchId) reset();
-      }
     }
 
-    zoneEl.addEventListener('touchend', endTouch);
-    zoneEl.addEventListener('touchcancel', endTouch);
+    function onPointerMove(e) {
+      if (e.pointerId !== state.pointerId) return;
+      const { cx, cy } = center();
+      setKnob(e.clientX - cx, e.clientY - cy);
+      e.preventDefault();
+    }
+
+    function onPointerUp(e) {
+      if (e.pointerId !== state.pointerId) return;
+      zoneEl.releasePointerCapture(e.pointerId);
+      reset();
+      e.preventDefault();
+    }
+
+    zoneEl.addEventListener('pointerdown', onPointerDown);
+    zoneEl.addEventListener('pointermove', onPointerMove);
+    zoneEl.addEventListener('pointerup', onPointerUp);
+    zoneEl.addEventListener('pointercancel', onPointerUp);
   }
 
   function setupTouchControls() {
     createJoystick($('zone-move'), $('knob-move'), 42, moveInput);
     createJoystick($('zone-aim'), $('knob-aim'), 38, aimInput);
 
-    ui.btnToot.addEventListener('touchstart', (e) => {
+    function startCharge(e) {
       e.preventDefault();
       if (!running) return;
       chargeStart = performance.now();
@@ -1112,45 +1109,50 @@
       ui.chargeBar.classList.remove('hidden');
       ui.btnToot.classList.add('charging');
       AudioEngine.resume();
-    }, { passive: false });
+    }
 
-    ui.btnToot.addEventListener('touchend', (e) => {
+    function endCharge(e) {
       e.preventDefault();
       if (!running || !player.charging) return;
       releaseFart(false);
+    }
+
+    ui.btnToot.addEventListener('pointerdown', startCharge);
+    ui.btnToot.addEventListener('pointerup', endCharge);
+    ui.btnToot.addEventListener('pointercancel', endCharge);
+    ui.btnToot.addEventListener('pointerleave', (e) => {
+      if (player.charging && e.buttons === 0) endCharge(e);
     });
 
-    ui.btnToot.addEventListener('touchcancel', (e) => {
-      e.preventDefault();
-      if (player.charging) releaseFart(false);
-    });
-
-    ui.btnSilent.addEventListener('touchstart', (e) => {
+    ui.btnSilent.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (!running) return;
       releaseFart(true);
       ui.btnSilent.style.transform = 'scale(0.88)';
-    }, { passive: false });
+    });
 
-    ui.btnSilent.addEventListener('touchend', () => {
+    ui.btnSilent.addEventListener('pointerup', () => {
       ui.btnSilent.style.transform = '';
     });
 
     // Taco Tuesday easter egg: triple-tap combo pill
     let tacoTaps = 0;
     let tacoTapTimer = null;
-    ui.combo.parentElement.addEventListener('touchstart', (e) => {
-      if (!running) return;
-      tacoTaps++;
-      clearTimeout(tacoTapTimer);
-      tacoTapTimer = setTimeout(() => { tacoTaps = 0; }, 600);
-      if (tacoTaps >= 3) {
-        tacoTaps = 0;
-        tacoMode = !tacoMode;
-        showToast(tacoMode ? '🌮 TACO TUESDAY!' : 'Taco mode off');
-        AudioEngine.uiClick();
-      }
-    });
+    const comboPill = ui.combo.closest('.stat-pill');
+    if (comboPill) {
+      comboPill.addEventListener('pointerdown', () => {
+        if (!running) return;
+        tacoTaps++;
+        clearTimeout(tacoTapTimer);
+        tacoTapTimer = setTimeout(() => { tacoTaps = 0; }, 600);
+        if (tacoTaps >= 3) {
+          tacoTaps = 0;
+          tacoMode = !tacoMode;
+          showToast(tacoMode ? '🌮 TACO TUESDAY!' : 'Taco mode off');
+          AudioEngine.uiClick();
+        }
+      });
+    }
   }
 
   function resizeCanvas() {
@@ -1205,32 +1207,27 @@
     ui.screenOver.classList.remove('hidden');
   }
 
-  ui.btnStart.addEventListener('touchstart', (e) => {
+  ui.btnStart.addEventListener('click', (e) => {
     e.preventDefault();
     startGame();
-  }, { passive: false });
+  });
 
-  ui.btnRetry.addEventListener('touchstart', (e) => {
+  ui.btnRetry.addEventListener('click', (e) => {
     e.preventDefault();
     startGame();
-  }, { passive: false });
+  });
 
-  ui.soundToggle.addEventListener('touchstart', (e) => {
+  ui.soundToggle.addEventListener('click', (e) => {
     e.preventDefault();
     const on = AudioEngine.toggle();
     ui.soundToggle.textContent = on ? '🔊' : '🔇';
     AudioEngine.uiClick();
-  }, { passive: false });
+  });
 
   // Init
   resizeCanvas();
   preventMobileScroll();
   setupTouchControls();
-
-  if (!isTouchDevice) {
-    ui.screenDesktop.classList.remove('hidden');
-    ui.screenStart.classList.add('hidden');
-  }
 
   window.addEventListener('resize', resizeCanvas);
 
