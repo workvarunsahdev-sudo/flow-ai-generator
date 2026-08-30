@@ -1,15 +1,17 @@
 /**
- * TOOT COMMANDO — 2D stealth-fart arena game
+ * TOOT COMMANDO — Mobile-only 2D stealth-fart game (touch controls)
  */
 (() => {
   'use strict';
 
+  const GAME_W = 540;
+  const GAME_H = 900;
+
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
-  const W = canvas.width;
-  const H = canvas.height;
+  let W = GAME_W;
+  let H = GAME_H;
 
-  // UI elements
   const $ = (id) => document.getElementById(id);
   const ui = {
     score: $('score'),
@@ -23,16 +25,19 @@
     toast: $('toast'),
     screenStart: $('screen-start'),
     screenOver: $('screen-over'),
+    screenDesktop: $('screen-desktop'),
+    touchControls: $('touch-controls'),
     overTitle: $('over-title'),
     overMsg: $('over-msg'),
     finalScore: $('final-score'),
     highScoreDisplay: $('high-score-display'),
     btnStart: $('btn-start'),
     btnRetry: $('btn-retry'),
+    btnToot: $('btn-toot'),
+    btnSilent: $('btn-silent'),
     soundToggle: $('sound-toggle'),
   };
 
-  // Game state
   let running = false;
   let lastTime = 0;
   let score = 0;
@@ -44,9 +49,13 @@
   let shake = 0;
   let tacoMode = false;
   let highScore = parseInt(localStorage.getItem('tootHighScore') || '0', 10);
+  let chargeStart = 0;
+  let lastAimAngle = -Math.PI / 2;
 
-  const keys = {};
-  const mouse = { x: W / 2, y: H / 2, down: false, chargeStart: 0 };
+  const moveInput = { x: 0, y: 0 };
+  const aimInput = { x: 0, y: 0 };
+
+  const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 
   let player = null;
   let guests = [];
@@ -202,11 +211,19 @@
     return ['POOT', 'BRAAAP', 'MEGA BLAST'][tier];
   }
 
+  function getAimDirection() {
+    const len = Math.hypot(aimInput.x, aimInput.y);
+    if (len > 0.15) {
+      lastAimAngle = Math.atan2(aimInput.y, aimInput.x);
+    }
+    return { nx: Math.cos(lastAimAngle), ny: Math.sin(lastAimAngle) };
+  }
+
   function releaseFart(silent = false) {
     if (!running) return;
 
     let tier, power, cost, radius;
-    const charge = player.charging ? (performance.now() - mouse.chargeStart) / 1000 : 0;
+    const charge = player.charging ? (performance.now() - chargeStart) / 1000 : 0;
     const rainbow = charge >= 3 && gas >= 30;
 
     if (silent) {
@@ -227,6 +244,9 @@
 
     if (gas < cost) {
       showToast('Not enough gas! Eat beans! 🫘');
+      player.charging = false;
+      ui.chargeBar.classList.add('hidden');
+      ui.btnToot.classList.remove('charging');
       return;
     }
 
@@ -234,11 +254,7 @@
     player.buttInflate = 1;
     shake = 3 + tier * 2;
 
-    const dx = mouse.x - player.x;
-    const dy = mouse.y - player.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = dx / len;
-    const ny = dy / len;
+    const { nx, ny } = getAimDirection();
 
     // Recoil
     player.vx -= nx * power * 0.3;
@@ -280,6 +296,7 @@
 
     player.charging = false;
     ui.chargeBar.classList.add('hidden');
+    ui.btnToot.classList.remove('charging');
   }
 
   // ─── Collision helpers ────────────────────────────────────────────
@@ -342,15 +359,12 @@
 
   function updatePlayer(dt) {
     const p = player;
-    let mx = 0, my = 0;
-    if (keys['w'] || keys['arrowup']) my -= 1;
-    if (keys['s'] || keys['arrowdown']) my += 1;
-    if (keys['a'] || keys['arrowleft']) mx -= 1;
-    if (keys['d'] || keys['arrowright']) mx += 1;
-    if (mx || my) {
-      const len = Math.hypot(mx, my);
-      p.vx += (mx / len) * p.speed * dt * 3;
-      p.vy += (my / len) * p.speed * dt * 3;
+    const mx = moveInput.x;
+    const my = moveInput.y;
+    const moveLen = Math.hypot(mx, my);
+    if (moveLen > 0.1) {
+      p.vx += (mx / moveLen) * p.speed * dt * 3;
+      p.vy += (my / moveLen) * p.speed * dt * 3;
     }
 
     p.vx *= 0.85;
@@ -362,12 +376,14 @@
 
     furniture.forEach((f) => resolveCircleRect(p, f));
 
-    const dx = mouse.x - p.x;
-    const dy = mouse.y - p.y;
-    p.angle = Math.atan2(dy, dx);
+    const aimLen = Math.hypot(aimInput.x, aimInput.y);
+    if (aimLen > 0.15) {
+      lastAimAngle = Math.atan2(aimInput.y, aimInput.x);
+    }
+    p.angle = lastAimAngle;
 
     if (p.charging) {
-      p.charge = (performance.now() - mouse.chargeStart) / 1000;
+      p.charge = (performance.now() - chargeStart) / 1000;
       const tier = getChargeTier(p.charge);
       const rainbow = p.charge >= 3;
       ui.chargeFill.style.width = `${Math.min(p.charge / 3 * 100, 100)}%`;
@@ -1027,84 +1043,128 @@
     requestAnimationFrame(loop);
   }
 
-  // ─── Input ────────────────────────────────────────────────────────
+  // ─── Touch input ──────────────────────────────────────────────────
 
-  function getCanvasPos(e) {
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = W / rect.width;
-    const scaleY = H / rect.height;
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    return {
-      x: (clientX - rect.left) * scaleX,
-      y: (clientY - rect.top) * scaleY,
-    };
+  function createJoystick(zoneEl, knobEl, maxRadius, output) {
+    const state = { touchId: null };
+
+    function center() {
+      const r = zoneEl.getBoundingClientRect();
+      return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+    }
+
+    function setKnob(dx, dy) {
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, maxRadius);
+      const angle = Math.atan2(dy, dx);
+      const kx = Math.cos(angle) * clamped;
+      const ky = Math.sin(angle) * clamped;
+      knobEl.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+      output.x = kx / maxRadius;
+      output.y = ky / maxRadius;
+    }
+
+    function reset() {
+      state.touchId = null;
+      output.x = 0;
+      output.y = 0;
+      knobEl.style.transform = 'translate(-50%, -50%)';
+    }
+
+    zoneEl.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (state.touchId !== null) continue;
+        state.touchId = t.identifier;
+        const { cx, cy } = center();
+        setKnob(t.clientX - cx, t.clientY - cy);
+      }
+    }, { passive: false });
+
+    zoneEl.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier !== state.touchId) continue;
+        const { cx, cy } = center();
+        setKnob(t.clientX - cx, t.clientY - cy);
+      }
+    }, { passive: false });
+
+    function endTouch(e) {
+      for (const t of e.changedTouches) {
+        if (t.identifier === state.touchId) reset();
+      }
+    }
+
+    zoneEl.addEventListener('touchend', endTouch);
+    zoneEl.addEventListener('touchcancel', endTouch);
   }
 
-  canvas.addEventListener('mousemove', (e) => {
-    const pos = getCanvasPos(e);
-    mouse.x = pos.x;
-    mouse.y = pos.y;
-  });
+  function setupTouchControls() {
+    createJoystick($('zone-move'), $('knob-move'), 42, moveInput);
+    createJoystick($('zone-aim'), $('knob-aim'), 38, aimInput);
 
-  canvas.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    const pos = getCanvasPos(e);
-    mouse.x = pos.x;
-    mouse.y = pos.y;
-  }, { passive: false });
-
-  canvas.addEventListener('mousedown', (e) => {
-    if (!running) return;
-    mouse.down = true;
-    mouse.chargeStart = performance.now();
-    player.charging = true;
-    ui.chargeBar.classList.remove('hidden');
-    AudioEngine.resume();
-  });
-
-  canvas.addEventListener('mouseup', () => {
-    if (!running || !mouse.down) return;
-    mouse.down = false;
-    releaseFart(false);
-  });
-
-  canvas.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    if (!running) return;
-    const pos = getCanvasPos(e);
-    mouse.x = pos.x;
-    mouse.y = pos.y;
-    mouse.down = true;
-    mouse.chargeStart = performance.now();
-    player.charging = true;
-    ui.chargeBar.classList.remove('hidden');
-    AudioEngine.resume();
-  }, { passive: false });
-
-  canvas.addEventListener('touchend', (e) => {
-    e.preventDefault();
-    if (!running || !mouse.down) return;
-    mouse.down = false;
-    releaseFart(false);
-  });
-
-  window.addEventListener('keydown', (e) => {
-    keys[e.key.toLowerCase()] = true;
-    if (e.key === ' ' && running) {
+    ui.btnToot.addEventListener('touchstart', (e) => {
       e.preventDefault();
-      releaseFart(true);
-    }
-    if (e.key.toLowerCase() === 't' && running) {
-      tacoMode = !tacoMode;
-      showToast(tacoMode ? '🌮 TACO TUESDAY MODE!' : 'Taco mode off');
-      AudioEngine.uiClick();
-    }
-  });
+      if (!running) return;
+      chargeStart = performance.now();
+      player.charging = true;
+      ui.chargeBar.classList.remove('hidden');
+      ui.btnToot.classList.add('charging');
+      AudioEngine.resume();
+    }, { passive: false });
 
-  window.addEventListener('keyup', (e) => {
-    keys[e.key.toLowerCase()] = false;
-  });
+    ui.btnToot.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      if (!running || !player.charging) return;
+      releaseFart(false);
+    });
+
+    ui.btnToot.addEventListener('touchcancel', (e) => {
+      e.preventDefault();
+      if (player.charging) releaseFart(false);
+    });
+
+    ui.btnSilent.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (!running) return;
+      releaseFart(true);
+      ui.btnSilent.style.transform = 'scale(0.88)';
+    }, { passive: false });
+
+    ui.btnSilent.addEventListener('touchend', () => {
+      ui.btnSilent.style.transform = '';
+    });
+
+    // Taco Tuesday easter egg: triple-tap combo pill
+    let tacoTaps = 0;
+    let tacoTapTimer = null;
+    ui.combo.parentElement.addEventListener('touchstart', (e) => {
+      if (!running) return;
+      tacoTaps++;
+      clearTimeout(tacoTapTimer);
+      tacoTapTimer = setTimeout(() => { tacoTaps = 0; }, 600);
+      if (tacoTaps >= 3) {
+        tacoTaps = 0;
+        tacoMode = !tacoMode;
+        showToast(tacoMode ? '🌮 TACO TUESDAY!' : 'Taco mode off');
+        AudioEngine.uiClick();
+      }
+    });
+  }
+
+  function resizeCanvas() {
+    canvas.width = GAME_W;
+    canvas.height = GAME_H;
+    W = GAME_W;
+    H = GAME_H;
+  }
+
+  function preventMobileScroll() {
+    document.body.addEventListener('touchmove', (e) => {
+      if (e.target === canvas) e.preventDefault();
+    }, { passive: false });
+  }
 
   // ─── Game flow ────────────────────────────────────────────────────
 
@@ -1118,14 +1178,21 @@
     gas = 100;
     suspicion = 0;
     tacoMode = false;
+    lastAimAngle = -Math.PI / 2;
     running = true;
     ui.screenStart.classList.add('hidden');
     ui.screenOver.classList.add('hidden');
+    ui.touchControls.classList.remove('hidden');
     setupLevel();
   }
 
   function endGame(won, msg) {
     running = false;
+    player.charging = false;
+    ui.chargeBar.classList.add('hidden');
+    ui.btnToot.classList.remove('charging');
+    moveInput.x = moveInput.y = 0;
+    aimInput.x = aimInput.y = 0;
     AudioEngine.gameOver();
     if (score > highScore) {
       highScore = score;
@@ -1138,15 +1205,34 @@
     ui.screenOver.classList.remove('hidden');
   }
 
-  ui.btnStart.addEventListener('click', startGame);
-  ui.btnRetry.addEventListener('click', startGame);
+  ui.btnStart.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    startGame();
+  }, { passive: false });
 
-  ui.soundToggle.addEventListener('click', () => {
+  ui.btnRetry.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    startGame();
+  }, { passive: false });
+
+  ui.soundToggle.addEventListener('touchstart', (e) => {
+    e.preventDefault();
     const on = AudioEngine.toggle();
     ui.soundToggle.textContent = on ? '🔊' : '🔇';
     AudioEngine.uiClick();
-  });
+  }, { passive: false });
 
-  // Start loop
+  // Init
+  resizeCanvas();
+  preventMobileScroll();
+  setupTouchControls();
+
+  if (!isTouchDevice) {
+    ui.screenDesktop.classList.remove('hidden');
+    ui.screenStart.classList.add('hidden');
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+
   requestAnimationFrame(loop);
 })();

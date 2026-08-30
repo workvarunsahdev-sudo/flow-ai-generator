@@ -2,8 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>TOOT COMMANDO — Silent But Deadly</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1a0f2e" />
+  <title>TOOT COMMANDO</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@600;800&display=swap" rel="stylesheet" />
@@ -11,59 +15,76 @@
 </head>
 <body>
   <div id="app">
+    <!-- Compact HUD overlay -->
     <header class="hud-top">
-      <div class="logo">💨 TOOT COMMANDO</div>
-      <div class="hud-stats">
-        <div class="stat"><span class="label">SCORE</span><span id="score">0</span></div>
-        <div class="stat"><span class="label">COMBO</span><span id="combo">x1</span></div>
-        <div class="stat"><span class="label">WAVE</span><span id="wave">1</span></div>
+      <div class="hud-row">
+        <div class="stat-pill"><span id="score">0</span></div>
+        <div class="stat-pill combo"><span id="combo">x1</span></div>
+        <div class="stat-pill wave">W<span id="wave">1</span></div>
+        <button id="sound-toggle" class="icon-btn" type="button" aria-label="Sound">🔊</button>
       </div>
-      <button id="sound-toggle" class="icon-btn" title="Toggle sound">🔊</button>
+      <div class="meters-row">
+        <div class="meter-mini">
+          <span>🫘</span>
+          <div class="meter"><div id="gas-meter" class="meter-fill gas"></div></div>
+        </div>
+        <div class="meter-mini">
+          <span>😳</span>
+          <div class="meter"><div id="suspicion-meter" class="meter-fill suspicion"></div></div>
+        </div>
+      </div>
     </header>
 
     <div class="game-wrap">
-      <canvas id="game" width="960" height="600"></canvas>
-
+      <canvas id="game"></canvas>
       <div id="charge-bar" class="charge-bar hidden">
         <div id="charge-fill" class="charge-fill"></div>
         <span id="charge-label" class="charge-label">POOT</span>
       </div>
-
       <div id="toast" class="toast hidden"></div>
     </div>
 
-    <footer class="hud-bottom">
-      <div class="meter-wrap">
-        <span>🫘 GAS</span>
-        <div class="meter"><div id="gas-meter" class="meter-fill gas"></div></div>
+    <!-- Touch controls -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div id="zone-move" class="joystick-zone" data-label="MOVE">
+        <div class="joystick-ring">
+          <div class="joystick-knob" id="knob-move"></div>
+        </div>
       </div>
-      <div class="meter-wrap">
-        <span>😳 SUSPICION</span>
-        <div class="meter"><div id="suspicion-meter" class="meter-fill suspicion"></div></div>
+
+      <div id="zone-aim" class="joystick-zone" data-label="AIM">
+        <div class="joystick-ring aim-ring">
+          <div class="joystick-knob" id="knob-aim"></div>
+        </div>
       </div>
-      <div class="controls-hint">
-        <kbd>WASD</kbd> move · <kbd>MOUSE</kbd> aim · <kbd>HOLD CLICK</kbd> charge toot · <kbd>SPACE</kbd> silent poot
-      </div>
-    </footer>
+
+      <button id="btn-silent" class="touch-btn silent-btn" type="button" aria-label="Silent poot">
+        <span class="btn-emoji">🤫</span>
+        <span class="btn-label">SHH</span>
+      </button>
+
+      <button id="btn-toot" class="touch-btn toot-btn" type="button" aria-label="Charge toot">
+        <span class="btn-emoji">💨</span>
+        <span class="btn-label">HOLD</span>
+      </button>
+    </div>
 
     <!-- Start screen -->
     <div id="screen-start" class="overlay">
       <div class="panel start-panel">
-        <h1>💨 TOOT COMMANDO</h1>
-        <p class="tagline">The most dangerous weapon is already inside you.</p>
+        <h1>💨 TOOT<br>COMMANDO</h1>
+        <p class="tagline">Silent but deadly. Mobile edition.</p>
         <div class="story">
-          <p>You're at a fancy dinner party. The beans were <em>exceptional</em>.</p>
-          <p>Clear the room with precision flatulence. Don't get caught. Become legendary.</p>
+          <p>Fancy dinner party. Exceptional beans. One mission: clear the room without getting caught.</p>
         </div>
         <ul class="tips">
-          <li>🎯 Aim behind guests for <strong>stealth bonus</strong></li>
-          <li>⚡ Chain hits for <strong>combo multipliers</strong></li>
-          <li>🌀 Knock over fans to <strong>spread the chaos</strong></li>
-          <li>🐕 Watch out for dogs — they <strong>smell everything</strong></li>
-          <li>🌈 Hold 3 seconds for a <strong>RAINBOW NUKE</strong></li>
+          <li>👈 Left stick — <strong>move</strong></li>
+          <li>👉 Right stick — <strong>aim</strong></li>
+          <li>💨 Big button — <strong>hold &amp; release to toot</strong></li>
+          <li>🤫 SHH — <strong>silent poot</strong></li>
+          <li>🌈 Hold 3 sec — <strong>RAINBOW NUKE</strong></li>
         </ul>
-        <button id="btn-start" class="btn-primary">UNLEASH CHAOS</button>
-        <p class="easter-egg">Press <kbd>T</kbd> during game for Taco Tuesday mode 🌮</p>
+        <button id="btn-start" class="btn-primary" type="button">TAP TO PLAY</button>
       </div>
     </div>
 
@@ -77,7 +98,15 @@
           <strong id="final-score">0</strong>
         </div>
         <div id="high-score-display" class="high-score"></div>
-        <button id="btn-retry" class="btn-primary">TRY AGAIN</button>
+        <button id="btn-retry" class="btn-primary" type="button">TRY AGAIN</button>
+      </div>
+    </div>
+
+    <!-- Desktop blocker -->
+    <div id="screen-desktop" class="overlay hidden">
+      <div class="panel">
+        <h2>📱 Mobile Only</h2>
+        <p>This game is built for touch screens. Open it on your phone to play!</p>
       </div>
     </div>
   </div>
