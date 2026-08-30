@@ -268,8 +268,6 @@
 
     if (silent) {
       tier = 0; power = 80; cost = 5; radius = 40;
-      AudioEngine.silentPoot();
-      addFloatingText(player.x, player.y - 30, 'shh~', '#a8d8ff', 0.8);
     } else {
       tier = getChargeTier(charge);
       const powers = [120, 220, 380];
@@ -279,7 +277,6 @@
       cost = costs[tier];
       radius = radii[tier];
       if (rainbow) { power *= 1.8; cost = 50; radius = 180; }
-      AudioEngine.fart(tier, rainbow);
     }
 
     if (gas < cost) {
@@ -293,6 +290,14 @@
     gas -= cost;
     player.buttInflate = 1;
     shake = 3 + tier * 2;
+
+    AudioEngine.unlock();
+    if (silent) {
+      AudioEngine.silentPoot();
+      addFloatingText(player.x, player.y - 30, 'shh~', '#a8d8ff', 0.8);
+    } else {
+      AudioEngine.fart(tier, rainbow);
+    }
 
     const comic = silent ? 'shh~' : COMIC_FARTS[Math.floor(Math.random() * COMIC_FARTS.length)];
     const colors = ['#e63946', '#ff6b35', '#7fff5c', '#ffd93d', '#ff6bcb'];
@@ -891,6 +896,7 @@
     function startCharge(e) {
       e.preventDefault();
       if (!running) return;
+      AudioEngine.unlock();
       chargeStart = performance.now();
       player.charging = true;
       ui.chargeBar.classList.remove('hidden');
@@ -914,6 +920,7 @@
     ui.btnSilent.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (!running) return;
+      AudioEngine.unlock();
       releaseFart(true);
       ui.btnSilent.style.transform = 'scale(0.88)';
     });
@@ -958,13 +965,21 @@
   // ─── Game flow ────────────────────────────────────────────────────
 
   async function startGame() {
+    AudioEngine.unlock();
     AudioEngine.init();
-    AudioEngine.resume();
     ui.btnStart.textContent = 'LOADING FARTS...';
     ui.btnStart.disabled = true;
-    await AudioEngine.loadAll();
-    ui.btnStart.textContent = 'TAP TO PLAY';
-    ui.btnStart.disabled = false;
+
+    const count = await AudioEngine.loadAll();
+    await AudioEngine.resume();
+
+    if (count === 0) {
+      showToast('Using backup farts — turn volume up! 🔊');
+    } else {
+      AudioEngine.testFart();
+      showToast(`${count} farts loaded! 💨`);
+    }
+
     AudioEngine.uiClick();
     score = 0;
     combo = 1;
@@ -1001,16 +1016,21 @@
 
   ui.btnStart.addEventListener('click', (e) => {
     e.preventDefault();
+    AudioEngine.unlock();
     startGame();
   });
+  ui.btnStart.addEventListener('pointerdown', (e) => { AudioEngine.unlock(); });
 
   ui.btnRetry.addEventListener('click', (e) => {
     e.preventDefault();
+    AudioEngine.unlock();
     startGame();
   });
+  ui.btnRetry.addEventListener('pointerdown', (e) => { AudioEngine.unlock(); });
 
   ui.soundToggle.addEventListener('click', (e) => {
     e.preventDefault();
+    AudioEngine.unlock();
     const on = AudioEngine.toggle();
     ui.soundToggle.textContent = on ? '🔊' : '🔇';
     AudioEngine.uiClick();
