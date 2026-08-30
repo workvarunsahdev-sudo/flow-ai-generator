@@ -15,6 +15,8 @@ const AudioEngine = (() => {
     big:     ['sounds/brap.mp3', 'sounds/long.mp3', 'sounds/triple.mp3', 'sounds/fail.mp3'],
   };
 
+  const CDN_BASE = 'https://cdn.jsdelivr.net/gh/workvarunsahdev-sudo/flow-ai-generator@cursor/fart-game-cec1/sounds/';
+
   const TIER_BANKS = [
     ['tiny', 'wet'],
     ['medium', 'wet', 'medium'],
@@ -35,14 +37,17 @@ const AudioEngine = (() => {
     Object.values(FART_BANK).flat().forEach((f) => files.add(f));
 
     await Promise.all([...files].map(async (file) => {
-      try {
-        const res = await fetch(file);
-        if (!res.ok) throw new Error(file);
-        const ab = await res.arrayBuffer();
-        buffers.set(file, await ctx.decodeAudioData(ab));
-      } catch (e) {
-        console.warn('SFX load failed:', file, e);
+      const urls = [file, CDN_BASE + file.replace('sounds/', '')];
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const ab = await res.arrayBuffer();
+          buffers.set(file, await ctx.decodeAudioData(ab));
+          return;
+        } catch { /* try next */ }
       }
+      console.warn('SFX load failed:', file);
     }));
     ready = buffers.size > 0;
   }

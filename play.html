@@ -583,14 +583,17 @@ const AudioEngine = (() => {
     Object.values(FART_BANK).flat().forEach((f) => files.add(f));
 
     await Promise.all([...files].map(async (file) => {
-      try {
-        const res = await fetch(file);
-        if (!res.ok) throw new Error(file);
-        const ab = await res.arrayBuffer();
-        buffers.set(file, await ctx.decodeAudioData(ab));
-      } catch (e) {
-        console.warn('SFX load failed:', file, e);
+      const urls = [file, CDN_BASE + file.replace('sounds/', '')];
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const ab = await res.arrayBuffer();
+          buffers.set(file, await ctx.decodeAudioData(ab));
+          return;
+        } catch { /* try next */ }
       }
+      console.warn('SFX load failed:', file);
     }));
     ready = buffers.size > 0;
   }
