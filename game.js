@@ -63,18 +63,41 @@
   let dogs = [];
   let furniture = [];
   let floatingTexts = [];
+  let comicBursts = [];
   let waveTimer = 0;
+
+  const COMIC_FARTS = [
+    'PFFT!', 'BRAAAP!', 'SPLORT!', 'PHBBBT!', 'BRRRT!', 'PPPFFFFT!',
+    'TOOT!', 'BLARP!', 'FWOOMP!', 'SKRT!', 'HONK!', 'BLEGH!',
+  ];
 
   const GUEST_NAMES = [
     'Baron von Snoot', 'Lady Windemere', 'Sir Reginald', 'Countess Pomp',
     'Duke Flatula', 'Madame Bouquet', 'Lord Stiffupper', 'Princess Gassy',
     'Chef Beanington', 'Detective Noseworthy', 'Aunt Mildred', 'Uncle Herb',
+    'The Queen\'s Cousin', 'Professor Sniff', 'Karen (she complains)',
   ];
 
   const GUEST_QUOTES = [
-    'Did someone...?', 'How dreadful!', 'My pearls!', 'The AUDACITY!',
-    'Was that YOU?!', 'I need fresh air!', 'Unbelievable!', 'Good heavens!',
-    'Someone open a window!', 'This is a formal event!', 'I blame the dog!',
+    'GOOD LORD!', 'My heirloom nose!', 'I taste it in my soul!',
+    'Was that a HUMAN?!', 'Security!!', 'Not the silk drapes!',
+    'I blame the hors d\'oeuvres!', 'This is assault!', 'MY NOSE HAIRS!',
+    'Cancel the wedding!', 'I need a new face!', 'Call the Pope!',
+    'That was WET!', 'I felt the breeze!', 'Biohazard!!!',
+    'Darling, I\'m leaving!', 'My monocle fogged!', 'ABSOLUTELY NOT!',
+  ];
+
+  const BUSTED_MSGS = [
+    'Everyone knows it was you. The party is ruined forever.',
+    'Aunt Mildred disowned you on the spot.',
+    'They added your face to the "Do Not Toot" registry.',
+    'The dog identified you in a police lineup.',
+    'You\'ve been banned from all bean-related events.',
+  ];
+
+  const FUNNY_TOASTS = [
+    'Nice cheek control!', 'That was moist!', 'Chemical warfare detected!',
+    'Stealth toot master!', 'The plants are wilting!', 'Chef is impressed!',
   ];
 
   // ─── Entity factories ───────────────────────────────────────────
@@ -95,18 +118,24 @@
 
   function createGuest(x, y) {
     const facing = Math.random() < 0.5 ? 1 : -1;
+    const hue = Math.random() * 60 + 200;
     return {
       x, y,
       vx: 0, vy: 0,
-      radius: 20,
+      radius: 22,
       facing,
       angle: facing > 0 ? 0 : Math.PI,
-      state: 'idle', // idle, sniff, flee, stunned
+      state: 'idle',
       stateTimer: 0,
       name: GUEST_NAMES[Math.floor(Math.random() * GUEST_NAMES.length)],
       suspicion: 0,
       gasExposure: 0,
-      color: `hsl(${Math.random() * 60 + 200}, 50%, 65%)`,
+      suitDark: `hsl(${hue}, 45%, 25%)`,
+      suitLight: `hsl(${hue}, 50%, 40%)`,
+      hairColor: `hsl(${Math.random() * 40}, 40%, ${20 + Math.random() * 20}%)`,
+      fancy: Math.random() < 0.4,
+      bubbleText: '',
+      bubbleTimer: 0,
       speed: 80 + wave * 10,
       wobble: Math.random() * Math.PI * 2,
     };
@@ -192,7 +221,21 @@
 
     player = createPlayer();
     AudioEngine.waveStart();
-    showToast(`WAVE ${wave} — Clear the room!`);
+    showToast(`WAVE ${wave} — Crop-dust the snobs!`);
+  }
+
+  function addComicBurst(x, y, text, color = '#e63946', fontSize = 22) {
+    comicBursts.push({
+      x, y, text, color, fontSize,
+      life: 1.2, maxLife: 1.2,
+      scale: 0.6 + Math.random() * 0.3,
+      rotation: (Math.random() - 0.5) * 0.5,
+    });
+  }
+
+  function guestSay(g, text) {
+    g.bubbleText = text;
+    g.bubbleTimer = 2.5;
   }
 
   // ─── Fart mechanics ───────────────────────────────────────────────
@@ -251,6 +294,20 @@
     player.buttInflate = 1;
     shake = 3 + tier * 2;
 
+    const comic = silent ? 'shh~' : COMIC_FARTS[Math.floor(Math.random() * COMIC_FARTS.length)];
+    const colors = ['#e63946', '#ff6b35', '#7fff5c', '#ffd93d', '#ff6bcb'];
+    addComicBurst(
+      player.x + Math.cos(lastAimAngle) * 40,
+      player.y + Math.sin(lastAimAngle) * 40,
+      comic,
+      rainbow ? '#ff00ff' : colors[Math.floor(Math.random() * colors.length)],
+      18 + tier * 6
+    );
+
+    if (!silent && Math.random() < 0.3) {
+      showToast(FUNNY_TOASTS[Math.floor(Math.random() * FUNNY_TOASTS.length)]);
+    }
+
     const { nx, ny } = getAimDirection();
 
     // Recoil
@@ -274,6 +331,7 @@
 
     // Burst particles
     const pCount = 15 + tier * 10 + (rainbow ? 30 : 0);
+    const emojis = ['💨', '☁️', '💀', '🫧', '✨'];
     for (let i = 0; i < pCount; i++) {
       const a = Math.atan2(ny, nx) + (Math.random() - 0.5) * 1.5;
       const spd = power * (0.3 + Math.random() * 0.7);
@@ -285,6 +343,7 @@
         life: 0.5 + Math.random() * 1,
         maxLife: 1.5,
         size: 3 + Math.random() * 6,
+        emoji: Math.random() < 0.15 ? emojis[Math.floor(Math.random() * emojis.length)] : null,
         color: rainbow
           ? `hsl(${Math.random() * 360}, 80%, 60%)`
           : `hsl(${60 + Math.random() * 40}, 70%, ${40 + Math.random() * 30}%)`,
@@ -412,6 +471,7 @@
     guests.forEach((g) => {
       g.wobble += dt * 3;
       g.stateTimer -= dt;
+      if (g.bubbleTimer > 0) g.bubbleTimer -= dt;
 
       if (g.state === 'flee') {
         const dx = g.x - player.x;
@@ -578,13 +638,17 @@
               g.state = 'sniff';
               g.stateTimer = 2;
               AudioEngine.guestGasp();
-              suspicion += 8;
+            guestSay(g, GUEST_QUOTES[Math.floor(Math.random() * GUEST_QUOTES.length)]);
+            addComicBurst(g.x, g.y - 40, 'PEE-YEW!', '#7fff5c', 16);
+            suspicion += 8;
             }
 
             if (g.gasExposure > 80) {
               g.state = 'flee';
               g.stateTimer = 5;
-              addFloatingText(g.x, g.y - 40, GUEST_QUOTES[Math.floor(Math.random() * GUEST_QUOTES.length)], '#ff6bcb');
+              const quote = GUEST_QUOTES[Math.floor(Math.random() * GUEST_QUOTES.length)];
+              guestSay(g, quote);
+              addFloatingText(g.x, g.y - 50, quote, '#ff6bcb', 1.1);
             }
           }
         }
@@ -664,9 +728,14 @@
   function updateFloatingTexts(dt) {
     floatingTexts.forEach((t) => {
       t.life -= dt;
-      t.y -= 40 * dt;
+      t.y -= 50 * dt;
     });
     floatingTexts = floatingTexts.filter((t) => t.life > 0);
+  }
+
+  function updateComicBursts(dt) {
+    comicBursts.forEach((b) => { b.life -= dt; });
+    comicBursts = comicBursts.filter((b) => b.life > 0);
   }
 
   function updateCombo(dt) {
@@ -687,299 +756,11 @@
 
   function checkGameOver() {
     if (suspicion >= 100) {
-      endGame(false, 'Everyone knows it was you. The party is ruined.');
+      endGame(false, BUSTED_MSGS[Math.floor(Math.random() * BUSTED_MSGS.length)]);
     }
   }
 
-  // ─── Rendering ────────────────────────────────────────────────────
-
-  function drawRoom() {
-    // Floor
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#3d2b5e');
-    grad.addColorStop(1, '#2a1f3d');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-
-    // Floor pattern
-    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 40) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    }
-    for (let y = 0; y < H; y += 40) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
-
-    // Chandelier
-    ctx.fillStyle = 'rgba(255,215,0,0.15)';
-    ctx.beginPath();
-    ctx.arc(W / 2, 30, 25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,215,0,0.4)';
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + performance.now() / 2000;
-      ctx.beginPath();
-      ctx.arc(W / 2 + Math.cos(a) * 20, 30 + Math.sin(a) * 10, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  function drawFurniture(f) {
-    ctx.save();
-    ctx.translate(f.x + f.w / 2, f.y + f.h / 2);
-    ctx.rotate(f.angle);
-    const colors = {
-      table: '#6b4423',
-      sofa: '#4a3060',
-      buffet: '#5c4033',
-      plant: '#2d5a27',
-    };
-    ctx.fillStyle = colors[f.type] || '#555';
-    ctx.fillRect(-f.w / 2, -f.h / 2, f.w, f.h);
-
-    if (f.type === 'plant') {
-      ctx.fillStyle = '#4ade80';
-      ctx.beginPath();
-      ctx.arc(0, -f.h / 2 - 10, 18, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (f.type === 'table') {
-      ctx.fillStyle = 'rgba(255,215,0,0.3)';
-      ctx.fillRect(-f.w / 4, -f.h / 2 - 5, f.w / 2, 8);
-    }
-    ctx.restore();
-  }
-
-  function drawFan(f) {
-    ctx.save();
-    ctx.translate(f.x, f.y);
-    if (f.knocked) ctx.rotate(f.wobble * Math.sin(performance.now() / 100));
-
-    // Stand
-    ctx.fillStyle = '#888';
-    ctx.fillRect(-3, 0, 6, 20);
-
-    // Blades
-    ctx.save();
-    ctx.rotate(f.knocked ? f.spin : performance.now() / 500);
-    for (let i = 0; i < 3; i++) {
-      ctx.rotate((Math.PI * 2) / 3);
-      ctx.fillStyle = f.knocked ? '#ff6bcb' : '#aaa';
-      ctx.beginPath();
-      ctx.ellipse(0, -18, 6, 18, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Center
-    ctx.fillStyle = '#666';
-    ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (f.knocked) {
-      ctx.fillStyle = '#ffd93d';
-      ctx.font = 'bold 10px Nunito';
-      ctx.textAlign = 'center';
-      ctx.fillText('💨', 0, -30);
-    }
-    ctx.restore();
-  }
-
-  function drawBean(b) {
-    if (b.collected) return;
-    const bob = Math.sin(b.bob) * 3;
-    ctx.save();
-    ctx.translate(b.x, b.y + bob);
-    ctx.fillStyle = '#8B4513';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 8, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#5C2E0A';
-    ctx.beginPath();
-    ctx.ellipse(-2, -2, 3, 4, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = '10px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🫘', 0, -14);
-    ctx.restore();
-  }
-
-  function drawGuest(g) {
-    ctx.save();
-    ctx.translate(g.x, g.y);
-
-    // Body
-    ctx.fillStyle = g.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, g.radius, g.radius * 1.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Head
-    ctx.fillStyle = '#f5d0a9';
-    ctx.beginPath();
-    ctx.arc(g.facing * 8, -g.radius - 8, 12, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eyes
-    const eyeX = g.facing * 10;
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(eyeX - 3, -g.radius - 10, 2, 0, Math.PI * 2);
-    ctx.arc(eyeX + 3, -g.radius - 10, 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // State indicators
-    if (g.state === 'sniff') {
-      ctx.font = '14px sans-serif';
-      ctx.fillText('👃', 0, -g.radius - 28);
-    } else if (g.state === 'flee') {
-      ctx.font = '14px sans-serif';
-      ctx.fillText('😱', 0, -g.radius - 28);
-    } else if (g.gasExposure > 20) {
-      ctx.font = '12px sans-serif';
-      ctx.fillText('💀', 0, -g.radius - 28);
-    }
-
-    // Suspicion bar
-    if (g.suspicion > 10) {
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(-15, g.radius + 5, 30, 4);
-      ctx.fillStyle = `hsl(${120 - g.suspicion}, 80%, 50%)`;
-      ctx.fillRect(-15, g.radius + 5, 30 * (g.suspicion / 100), 4);
-    }
-
-    ctx.restore();
-  }
-
-  function drawDog(d) {
-    ctx.save();
-    ctx.translate(d.x, d.y);
-    ctx.rotate(d.angle);
-
-    ctx.fillStyle = d.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, d.radius, d.radius * 0.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Head
-    ctx.fillStyle = d.color;
-    ctx.beginPath();
-    ctx.arc(d.radius, 0, 10, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Ears
-    ctx.fillStyle = '#a08040';
-    ctx.beginPath();
-    ctx.ellipse(d.radius + 2, -8, 5, 8, 0.3, 0, Math.PI * 2);
-    ctx.ellipse(d.radius + 2, 8, 5, 8, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Nose
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(d.radius + 8, 0, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (d.state === 'track') {
-      ctx.font = '12px sans-serif';
-      ctx.fillText('👃', 0, -20);
-    }
-
-    ctx.restore();
-  }
-
-  function drawPlayer(p) {
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.angle);
-
-    // Body
-    ctx.fillStyle = tacoMode ? '#ff6b35' : p.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, p.radius, p.radius * 1.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Face (front)
-    ctx.rotate(-p.angle);
-    ctx.fillStyle = '#f5d0a9';
-    ctx.beginPath();
-    ctx.arc(0, -5, 14, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eyes
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(-5, -7, 3, 0, Math.PI * 2);
-    ctx.arc(5, -7, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Mischievous grin
-    ctx.strokeStyle = '#333';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -2, 6, 0.2, Math.PI - 0.2);
-    ctx.stroke();
-
-    // Butt (back)
-    ctx.rotate(p.angle);
-    const buttSize = 8 + p.buttInflate * 12;
-    ctx.fillStyle = tacoMode ? '#ffd93d' : '#5cb83a';
-    ctx.beginPath();
-    ctx.arc(-p.radius + 2, 0, buttSize, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (p.buttInflate > 0.5) {
-      ctx.font = `${10 + p.buttInflate * 8}px sans-serif`;
-      ctx.fillText('💨', -p.radius - 5, -buttSize);
-    }
-
-    if (tacoMode) {
-      ctx.font = '16px sans-serif';
-      ctx.fillText('🌮', 0, -25);
-    }
-
-    ctx.restore();
-  }
-
-  function drawGasCloud(c) {
-    const alpha = (c.life / c.maxLife) * 0.5;
-    const grad = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.radius);
-    if (c.rainbow) {
-      grad.addColorStop(0, `hsla(${(performance.now() / 10) % 360}, 80%, 60%, ${alpha})`);
-      grad.addColorStop(0.5, `hsla(${(performance.now() / 10 + 120) % 360}, 70%, 50%, ${alpha * 0.6})`);
-      grad.addColorStop(1, 'transparent');
-    } else {
-      grad.addColorStop(0, `hsla(80, 70%, 50%, ${alpha})`);
-      grad.addColorStop(0.6, `hsla(60, 60%, 40%, ${alpha * 0.4})`);
-      grad.addColorStop(1, 'transparent');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawParticle(p) {
-    const alpha = p.life / p.maxLife;
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
-  function drawFloatingText(t) {
-    const alpha = t.life / t.maxLife;
-    ctx.globalAlpha = alpha;
-    ctx.font = `bold ${16 * t.scale}px Bangers, cursive`;
-    ctx.fillStyle = t.color;
-    ctx.textAlign = 'center';
-    ctx.fillText(t.text, t.x, t.y);
-    ctx.globalAlpha = 1;
-  }
+  // ─── Rendering (delegates to Renderer) ────────────────────────────
 
   function updateUI() {
     ui.score.textContent = score;
@@ -999,16 +780,21 @@
       if (shake < 0.1) shake = 0;
     }
 
-    drawRoom();
-    furniture.forEach(drawFurniture);
-    fans.forEach(drawFan);
-    beans.forEach(drawBean);
-    gasClouds.forEach(drawGasCloud);
-    guests.forEach(drawGuest);
-    dogs.forEach(drawDog);
-    if (player) drawPlayer(player);
-    particles.forEach(drawParticle);
-    floatingTexts.forEach(drawFloatingText);
+    Renderer.drawRoom(ctx, W, H);
+    furniture.forEach((f) => Renderer.drawFurniture(ctx, f));
+    fans.forEach((f) => Renderer.drawFan(ctx, f));
+    beans.forEach((b) => Renderer.drawBean(ctx, b));
+    gasClouds.forEach((c) => Renderer.drawGasCloud(ctx, c));
+    guests.forEach((g) => Renderer.drawGuest(ctx, g));
+    dogs.forEach((d) => Renderer.drawDog(ctx, d));
+    if (player) {
+      const aimLen = Math.hypot(aimInput.x, aimInput.y);
+      const aimAngle = aimLen > 0.15 ? Math.atan2(aimInput.y, aimInput.x) : null;
+      Renderer.drawPlayer(ctx, player, tacoMode, aimAngle);
+    }
+    particles.forEach((p) => Renderer.drawParticle(ctx, p));
+    comicBursts.forEach((b) => Renderer.drawComicBurst(ctx, b));
+    floatingTexts.forEach((t) => Renderer.drawFloatingText(ctx, t));
 
     ctx.restore();
     updateUI();
@@ -1026,6 +812,7 @@
     updateBeans(dt);
     updateParticles(dt);
     updateFloatingTexts(dt);
+    updateComicBursts(dt);
     updateCombo(dt);
     updateWave(dt);
     suspicion = Math.max(0, suspicion - 2 * dt);
@@ -1170,9 +957,14 @@
 
   // ─── Game flow ────────────────────────────────────────────────────
 
-  function startGame() {
+  async function startGame() {
     AudioEngine.init();
     AudioEngine.resume();
+    ui.btnStart.textContent = 'LOADING FARTS...';
+    ui.btnStart.disabled = true;
+    await AudioEngine.loadAll();
+    ui.btnStart.textContent = 'TAP TO PLAY';
+    ui.btnStart.disabled = false;
     AudioEngine.uiClick();
     score = 0;
     combo = 1;

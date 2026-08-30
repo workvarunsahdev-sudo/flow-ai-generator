@@ -1,13 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
-<meta name="mobile-web-app-capable" content="yes"/>
-<meta name="apple-mobile-web-app-capable" content="yes"/>
-<meta name="theme-color" content="#1a0f2e"/>
-<title>TOOT COMMANDO</title>
-<style>:root {
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/><title>TOOT COMMANDO</title><style>:root {
   --bg: #1a0f2e;
   --bg2: #2d1b4e;
   --accent: #7fff5c;
@@ -459,10 +450,7 @@ body {
   .toot-btn { width: 72px; height: 72px; }
   .silent-btn { width: 48px; height: 48px; }
 }
-</style>
-</head>
-<body>
-
+</style></head><body>
   <div id="app">
     <!-- Compact HUD overlay -->
     <header class="hud-top">
@@ -522,9 +510,9 @@ body {
     <div id="screen-start" class="overlay">
       <div class="panel start-panel">
         <h1>💨 TOOT<br>COMMANDO</h1>
-        <p class="tagline">Silent but deadly. Mobile edition.</p>
+        <p class="tagline">The beans were a mistake. The toots are art.</p>
         <div class="story">
-          <p>Fancy dinner party. Exceptional beans. One mission: clear the room without getting caught.</p>
+          <p>Black-tie dinner. Open bar. <em>Unlimited bean buffet.</em> Your mission: weaponize your bowels and evacuate every snooty guest before they pin it on you.</p>
         </div>
         <ul class="tips">
           <li>👈 Left stick — <strong>move</strong></li>
@@ -555,21 +543,56 @@ body {
 
   
   
-
+  
 <script>/**
- * Procedural audio engine — all sounds synthesized, no external files.
+ * Real fart sounds + game SFX — loads Mixkit MP3 library with pitch variety.
  */
 const AudioEngine = (() => {
   let ctx = null;
   let masterGain = null;
   let enabled = true;
+  let ready = false;
+  const buffers = new Map();
+
+  const FART_BANK = {
+    tiny:    ['sounds/tiny.mp3', 'sounds/squeak.mp3', 'sounds/quick.mp3'],
+    wet:     ['sounds/wet.mp3', 'sounds/splat.mp3', 'sounds/accident.mp3'],
+    medium:  ['sounds/cartoon.mp3', 'sounds/strong.mp3', 'sounds/trumpet.mp3', 'sounds/deflate.mp3'],
+    big:     ['sounds/brap.mp3', 'sounds/long.mp3', 'sounds/triple.mp3', 'sounds/fail.mp3'],
+  };
+
+  const CDN_BASE = 'https://cdn.jsdelivr.net/gh/workvarunsahdev-sudo/flow-ai-generator@cursor/fart-game-cec1/sounds/';
+
+  const TIER_BANKS = [
+    ['tiny', 'wet'],
+    ['medium', 'wet', 'medium'],
+    ['big', 'big', 'medium'],
+  ];
 
   function init() {
     if (ctx) return;
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = ctx.createGain();
-    masterGain.gain.value = 0.7;
+    masterGain.gain.value = 0.85;
     masterGain.connect(ctx.destination);
+  }
+
+  async function loadAll() {
+    init();
+    const files = new Set();
+    Object.values(FART_BANK).flat().forEach((f) => files.add(f));
+
+    await Promise.all([...files].map(async (file) => {
+      try {
+        const res = await fetch(file);
+        if (!res.ok) throw new Error(file);
+        const ab = await res.arrayBuffer();
+        buffers.set(file, await ctx.decodeAudioData(ab));
+      } catch (e) {
+        console.warn('SFX load failed:', file, e);
+      }
+    }));
+    ready = buffers.size > 0;
   }
 
   function resume() {
@@ -583,16 +606,81 @@ const AudioEngine = (() => {
   }
 
   function isEnabled() { return enabled; }
+  function isReady() { return ready; }
 
-  function playTone(freq, duration, type = 'sine', vol = 0.3, slide = 0) {
+  function pick(banks) {
+    const bank = banks[Math.floor(Math.random() * banks.length)];
+    const list = FART_BANK[bank];
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function playBuffer(file, opts = {}) {
+    if (!enabled || !ctx) return;
+    const buf = buffers.get(file);
+    if (!buf) return;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = opts.rate ?? (0.88 + Math.random() * 0.28);
+    if (opts.detune) src.detune.value = opts.detune;
+
+    const gain = ctx.createGain();
+    const vol = opts.vol ?? 1;
+    const t = ctx.currentTime;
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + buf.duration / src.playbackRate.value + 0.05);
+
+    if (opts.lowpass) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = opts.lowpass;
+      src.connect(f);
+      f.connect(gain);
+    } else {
+      src.connect(gain);
+    }
+
+    gain.connect(masterGain);
+    src.start(t);
+  }
+
+  function fart(tier = 0, rainbow = false) {
+    if (!enabled || !ctx) return;
+    resume();
+
+    if (rainbow) {
+      playBuffer(pick(['big']), { vol: 1.1, rate: 0.95 });
+      setTimeout(() => playBuffer(pick(['medium']), { vol: 0.7, rate: 1.2, detune: 200 }), 120);
+      setTimeout(() => playBuffer(pick(['wet']), { vol: 0.5, rate: 1.4 }), 240);
+      return;
+    }
+
+    const banks = TIER_BANKS[Math.min(tier, 2)];
+    playBuffer(pick(banks), { vol: 0.7 + tier * 0.15 });
+
+    // Layer a second subtle variant for richness on big farts
+    if (tier >= 1 && Math.random() < 0.6) {
+      setTimeout(() => playBuffer(pick(['tiny', 'wet']), { vol: 0.25 + tier * 0.1, rate: 0.75 + Math.random() * 0.3 }), 80);
+    }
+  }
+
+  function chargeTick(intensity) {
+    if (!enabled || !ctx) return;
+    playBuffer(pick(['tiny']), { vol: 0.08 + intensity * 0.12, rate: 0.6 + intensity * 0.4, lowpass: 400 });
+  }
+
+  function silentPoot() {
+    if (!enabled || !ctx) return;
+    playBuffer(pick(['tiny']), { vol: 0.15, rate: 0.7, lowpass: 600 });
+  }
+
+  function playTone(freq, duration, type = 'sine', vol = 0.2) {
     if (!enabled || !ctx) return;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, ctx.currentTime);
-    if (slide) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), ctx.currentTime + duration);
-    }
+    osc.frequency.value = freq;
     gain.gain.setValueAtTime(vol, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
     osc.connect(gain);
@@ -601,150 +689,643 @@ const AudioEngine = (() => {
     osc.stop(ctx.currentTime + duration + 0.05);
   }
 
-  function playNoise(duration, vol = 0.4, filterFreq = 400, filterQ = 1) {
-    if (!enabled || !ctx) return;
-    const bufferSize = ctx.sampleRate * duration;
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
-    }
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(filterFreq, ctx.currentTime);
-    filter.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + duration);
-    filter.Q.value = filterQ;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(vol, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(masterGain);
-    source.start();
-  }
-
-  /** Main fart sound — tier 0=poot, 1=brap, 2=nuke */
-  function fart(tier = 0, rainbow = false) {
-    if (!enabled || !ctx) return;
-    resume();
-
-    const configs = [
-      { dur: 0.18, vol: 0.35, freq: 180, slide: -120, noiseVol: 0.25, noiseFreq: 600 },
-      { dur: 0.45, vol: 0.5, freq: 120, slide: -80, noiseVol: 0.4, noiseFreq: 350 },
-      { dur: 0.9, vol: 0.65, freq: 90, slide: -50, noiseVol: 0.55, noiseFreq: 200 },
-    ];
-    const c = configs[Math.min(tier, 2)];
-
-    // Rumble oscillator
-    const osc = ctx.createOscillator();
-    const oscGain = ctx.createGain();
-    osc.type = rainbow ? 'sawtooth' : 'square';
-    osc.frequency.setValueAtTime(c.freq, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(30, c.freq + c.slide), ctx.currentTime + c.dur);
-
-    // Vibrato for realism
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.frequency.value = 18 + tier * 6;
-    lfoGain.gain.value = 15 + tier * 10;
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
-    lfo.start();
-
-    oscGain.gain.setValueAtTime(c.vol, ctx.currentTime);
-    oscGain.gain.setValueAtTime(c.vol * 0.8, ctx.currentTime + c.dur * 0.3);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + c.dur);
-    osc.connect(oscGain);
-    oscGain.connect(masterGain);
-    osc.start();
-    osc.stop(ctx.currentTime + c.dur + 0.1);
-    lfo.stop(ctx.currentTime + c.dur + 0.1);
-
-    playNoise(c.dur * 0.9, c.noiseVol, c.noiseFreq, 0.8 + tier * 0.5);
-
-    if (rainbow) {
-      playTone(523, 0.15, 'sine', 0.15);
-      setTimeout(() => playTone(659, 0.15, 'sine', 0.15), 80);
-      setTimeout(() => playTone(784, 0.2, 'sine', 0.15), 160);
-    }
-  }
-
-  function chargeTick(intensity) {
-    if (!enabled || !ctx) return;
-    playTone(200 + intensity * 300, 0.06, 'triangle', 0.08 + intensity * 0.1);
-  }
-
-  function silentPoot() {
-    if (!enabled || !ctx) return;
-    playNoise(0.08, 0.12, 900, 2);
-    playTone(300, 0.05, 'sine', 0.05, -100);
-  }
-
   function hit() {
-    playTone(440, 0.1, 'square', 0.2);
-    playTone(660, 0.08, 'square', 0.15);
+    playTone(523, 0.08, 'square', 0.15);
+    playTone(784, 0.06, 'square', 0.1);
   }
 
   function combo(level) {
-    const freqs = [523, 659, 784, 988, 1175];
-    const f = freqs[Math.min(level, freqs.length - 1)];
-    playTone(f, 0.12, 'sine', 0.25);
-    playTone(f * 1.5, 0.1, 'sine', 0.15);
+    const freqs = [440, 554, 659, 784, 988];
+    playTone(freqs[Math.min(level, freqs.length - 1)], 0.1, 'sine', 0.2);
   }
 
   function guestGasp() {
-    playTone(800, 0.15, 'sine', 0.2, 200);
-    playNoise(0.1, 0.1, 1200);
+    playBuffer(pick(['wet']), { vol: 0.3, rate: 1.5 });
+    playTone(900, 0.12, 'sine', 0.15);
   }
 
   function guestFlee() {
-    playTone(600, 0.2, 'triangle', 0.15, -300);
+    playBuffer(pick(['medium']), { vol: 0.35, rate: 1.3 });
   }
 
   function dogBark() {
-    playTone(350, 0.08, 'square', 0.3);
-    setTimeout(() => playTone(280, 0.1, 'square', 0.25), 60);
+    playTone(280, 0.07, 'square', 0.25);
+    setTimeout(() => playTone(220, 0.1, 'square', 0.2), 70);
   }
 
   function fanSpin() {
-    playNoise(0.3, 0.15, 2000, 0.3);
+    playTone(120, 0.3, 'sawtooth', 0.08);
   }
 
   function beanPickup() {
-    playTone(880, 0.08, 'sine', 0.2);
-    playTone(1100, 0.1, 'sine', 0.15);
+    playTone(660, 0.06, 'sine', 0.2);
+    playTone(880, 0.08, 'sine', 0.15);
   }
 
   function suspicionRise() {
-    playTone(150, 0.3, 'sawtooth', 0.1);
+    playTone(180, 0.25, 'sawtooth', 0.12);
   }
 
   function gameOver() {
-    playTone(200, 0.4, 'sawtooth', 0.3, -150);
-    setTimeout(() => playTone(120, 0.5, 'sawtooth', 0.25, -80), 200);
+    playBuffer(pick(['big']), { vol: 0.5, rate: 0.6 });
+    setTimeout(() => playTone(150, 0.4, 'sawtooth', 0.2), 300);
   }
 
   function waveStart() {
-    playTone(330, 0.15, 'square', 0.2);
-    setTimeout(() => playTone(440, 0.15, 'square', 0.2), 120);
-    setTimeout(() => playTone(550, 0.2, 'square', 0.25), 240);
+    playTone(330, 0.1, 'square', 0.15);
+    setTimeout(() => playTone(440, 0.1, 'square', 0.15), 100);
+    setTimeout(() => playTone(550, 0.15, 'square', 0.2), 200);
   }
 
   function uiClick() {
-    playTone(600, 0.06, 'sine', 0.15);
+    playTone(600, 0.05, 'sine', 0.12);
   }
 
   return {
-    init, resume, toggle, isEnabled,
+    init, loadAll, resume, toggle, isEnabled, isReady,
     fart, chargeTick, silentPoot, hit, combo,
     guestGasp, guestFlee, dogBark, fanSpin,
     beanPickup, suspicionRise, gameOver, waveStart, uiClick,
   };
 })();
-</script>
-<script>/**
+</script><script>/**
+ * Polished canvas renderer — ballroom art, comic characters, stink FX.
+ */
+const Renderer = (() => {
+  const T = () => performance.now() / 1000;
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function shadow(ctx, x, y, rx, ry) {
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawRoom(ctx, W, H) {
+    const t = T();
+
+    // Wall gradient
+    const wall = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+    wall.addColorStop(0, '#4a1942');
+    wall.addColorStop(0.5, '#6b2d5b');
+    wall.addColorStop(1, '#3d1f4a');
+    ctx.fillStyle = wall;
+    ctx.fillRect(0, 0, W, H * 0.55);
+
+    // Wallpaper pattern
+    ctx.strokeStyle = 'rgba(255,215,0,0.06)';
+    ctx.lineWidth = 1;
+    for (let y = 20; y < H * 0.55; y += 28) {
+      for (let x = 14; x < W; x += 28) {
+        ctx.beginPath();
+        ctx.arc(x + ((y / 28) % 2) * 14, y, 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Wainscoting
+    ctx.fillStyle = '#2a1530';
+    ctx.fillRect(0, H * 0.48, W, H * 0.07);
+    ctx.fillStyle = 'rgba(255,215,0,0.15)';
+    ctx.fillRect(0, H * 0.48, W, 3);
+
+    // Marble floor
+    const floorY = H * 0.55;
+    const floor = ctx.createLinearGradient(0, floorY, 0, H);
+    floor.addColorStop(0, '#1a2838');
+    floor.addColorStop(1, '#0f1820');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, floorY, W, H - floorY);
+
+    const tile = 48;
+    for (let y = floorY; y < H; y += tile) {
+      for (let x = 0; x < W; x += tile) {
+        const alt = ((x / tile) + (y / tile)) % 2;
+        ctx.fillStyle = alt ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.08)';
+        ctx.fillRect(x, y, tile, tile);
+        ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+        ctx.strokeRect(x, y, tile, tile);
+      }
+    }
+
+    // Chandelier glow
+    const cx = W / 2, cy = 55;
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 120);
+    glow.addColorStop(0, 'rgba(255,220,100,0.35)');
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, 200);
+
+    ctx.strokeStyle = '#b8860b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, cy - 15);
+    ctx.stroke();
+
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI + 0.2;
+      const lx = cx + Math.cos(a) * 35;
+      const ly = cy + Math.sin(a) * 8;
+      ctx.fillStyle = '#ffd700';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 5 + Math.sin(t * 3 + i) * 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,200,0.6)';
+      ctx.beginPath();
+      ctx.arc(lx, ly + 12, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Vignette
+    const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.75);
+    vig.addColorStop(0, 'transparent');
+    vig.addColorStop(1, 'rgba(0,0,0,0.45)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawFurniture(ctx, f) {
+    ctx.save();
+    ctx.translate(f.x + f.w / 2, f.y + f.h / 2);
+    ctx.rotate(f.angle);
+    shadow(ctx, 0, f.h / 2 - 2, f.w * 0.4, 6);
+
+    if (f.type === 'table') {
+      ctx.fillStyle = '#5c3d2e';
+      roundRect(ctx, -f.w / 2, -f.h / 2, f.w, f.h, 4);
+      ctx.fill();
+      ctx.fillStyle = '#f5f0e8';
+      roundRect(ctx, -f.w / 2 + 4, -f.h / 2 - 8, f.w - 8, f.h + 4, 3);
+      ctx.fill();
+      // Wine glasses
+      ctx.fillStyle = 'rgba(200,50,50,0.5)';
+      ctx.beginPath();
+      ctx.arc(-f.w / 4, -f.h / 2 - 2, 4, 0, Math.PI * 2);
+      ctx.arc(f.w / 4, -f.h / 2 - 2, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (f.type === 'sofa') {
+      ctx.fillStyle = '#6b1d3a';
+      roundRect(ctx, -f.w / 2, -f.h / 2, f.w, f.h, 10);
+      ctx.fill();
+      ctx.fillStyle = '#8b2d4a';
+      roundRect(ctx, -f.w / 2 + 6, -f.h / 2 + 6, f.w - 12, f.h * 0.5, 6);
+      ctx.fill();
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(-f.w / 2 + 4, -f.h / 2 + 2, f.w - 8, 3);
+    } else if (f.type === 'buffet') {
+      ctx.fillStyle = '#4a3520';
+      roundRect(ctx, -f.w / 2, -f.h / 2, f.w, f.h, 3);
+      ctx.fill();
+      ctx.font = '16px serif';
+      ctx.fillText('🫘🫘🫘', -f.w / 3, 4);
+    } else if (f.type === 'plant') {
+      ctx.fillStyle = '#3d2817';
+      ctx.fillRect(-8, 0, 16, f.h / 2);
+      const g = ctx.createRadialGradient(0, -10, 0, 0, -10, 22);
+      g.addColorStop(0, '#5dde6a');
+      g.addColorStop(1, '#1a6b2e');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, -12, 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawFan(ctx, f) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    if (f.knocked) ctx.rotate(f.wobble * Math.sin(T() * 12));
+
+    shadow(ctx, 0, 18, 14, 4);
+    ctx.fillStyle = '#555';
+    ctx.fillRect(-4, 0, 8, 22);
+    ctx.fillStyle = '#888';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.rotate(f.knocked ? f.spin : T() * 2);
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate((Math.PI * 2) / 3);
+      const blade = ctx.createLinearGradient(0, -22, 0, 0);
+      blade.addColorStop(0, f.knocked ? '#ff8ec8' : '#ccc');
+      blade.addColorStop(1, '#666');
+      ctx.fillStyle = blade;
+      ctx.beginPath();
+      ctx.ellipse(0, -16, 7, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawBean(ctx, b) {
+    if (b.collected) return;
+    const bob = Math.sin(b.bob) * 4;
+    const pulse = 1 + Math.sin(b.bob * 2) * 0.08;
+    ctx.save();
+    ctx.translate(b.x, b.y + bob);
+    shadow(ctx, 0, 8, 10, 3);
+
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 18 * pulse);
+    glow.addColorStop(0, 'rgba(127,255,92,0.4)');
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#6b3a1f';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9 * pulse, 11 * pulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9b5c2e';
+    ctx.beginPath();
+    ctx.ellipse(-2, -2, 4, 5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = 'bold 14px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('🫘', 0, -16);
+    ctx.restore();
+  }
+
+  function drawGuest(ctx, g) {
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    const wobble = Math.sin(g.wobble) * 2;
+    ctx.translate(0, wobble);
+    shadow(ctx, 0, g.radius + 2, g.radius * 0.8, 5);
+
+    // Legs
+    ctx.strokeStyle = '#222';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-6, g.radius - 4);
+    ctx.lineTo(-8, g.radius + 8);
+    ctx.moveTo(6, g.radius - 4);
+    ctx.lineTo(8, g.radius + 8);
+    ctx.stroke();
+
+    // Body / suit
+    const suit = ctx.createLinearGradient(-g.radius, 0, g.radius, 0);
+    suit.addColorStop(0, g.suitDark || '#1a2a5a');
+    suit.addColorStop(0.5, g.suitLight || '#2a4080');
+    suit.addColorStop(1, g.suitDark || '#1a2a5a');
+    ctx.fillStyle = suit;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, g.radius, g.radius * 1.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bow tie
+    ctx.fillStyle = '#cc1133';
+    ctx.beginPath();
+    ctx.ellipse(g.facing * 2, -2, 6, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Head
+    const hx = g.facing * 10;
+    ctx.fillStyle = '#ffdbac';
+    ctx.beginPath();
+    ctx.arc(hx, -g.radius - 10, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair
+    ctx.fillStyle = g.hairColor || '#3d2314';
+    ctx.beginPath();
+    ctx.arc(hx, -g.radius - 16, 11, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Face expression
+    const eyeY = -g.radius - 12;
+    ctx.fillStyle = '#222';
+    if (g.state === 'flee') {
+      // Wide terrified eyes
+      ctx.font = 'bold 14px system-ui';
+      ctx.fillText('😱', hx - 8, eyeY - 4);
+    } else if (g.state === 'sniff' || g.gasExposure > 20) {
+      ctx.font = '12px system-ui';
+      ctx.fillText(g.gasExposure > 50 ? '🤢' : '👃', hx - 6, eyeY - 6);
+    } else {
+      ctx.beginPath();
+      ctx.arc(hx - 4, eyeY, 2.5, 0, Math.PI * 2);
+      ctx.arc(hx + 4, eyeY, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      // monocle for fancy guests
+      if (g.fancy) {
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(hx + 5, eyeY, 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Speech bubble
+    if (g.bubbleText && g.bubbleTimer > 0) {
+      ctx.font = 'bold 11px system-ui';
+      const tw = ctx.measureText(g.bubbleText).width + 14;
+      const bx = g.facing * 25;
+      const by = -g.radius - 38;
+      ctx.fillStyle = '#fff';
+      roundRect(ctx, bx - tw / 2, by - 14, tw, 20, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#111';
+      ctx.textAlign = 'center';
+      ctx.fillText(g.bubbleText, bx, by);
+      ctx.beginPath();
+      ctx.moveTo(bx, by + 6);
+      ctx.lineTo(bx - 4, by + 14);
+      ctx.lineTo(bx + 2, by + 6);
+      ctx.fill();
+    }
+
+    // Suspicion meter
+    if (g.suspicion > 8) {
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      roundRect(ctx, -18, g.radius + 8, 36, 6, 3);
+      ctx.fill();
+      ctx.fillStyle = `hsl(${120 - g.suspicion * 1.2}, 90%, 50%)`;
+      roundRect(ctx, -18, g.radius + 8, 36 * (g.suspicion / 100), 6, 3);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawDog(ctx, d) {
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(d.angle);
+    shadow(ctx, 0, 10, 14, 4);
+
+    const body = ctx.createLinearGradient(-d.radius, 0, d.radius, 0);
+    body.addColorStop(0, '#8b6914');
+    body.addColorStop(0.5, '#c49a3c');
+    body.addColorStop(1, '#8b6914');
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, d.radius, d.radius * 0.75, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#c49a3c';
+    ctx.beginPath();
+    ctx.arc(d.radius, 0, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#6b4a10';
+    ctx.beginPath();
+    ctx.ellipse(d.radius + 2, -7, 5, 9, 0.3, 0, Math.PI * 2);
+    ctx.ellipse(d.radius + 2, 7, 5, 9, -0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.beginPath();
+    ctx.arc(d.radius + 9, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (d.state === 'track') {
+      ctx.font = '14px system-ui';
+      ctx.fillText('👃💨', -8, -18);
+    }
+    ctx.restore();
+  }
+
+  function drawPlayer(ctx, p, tacoMode, aimAngle) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    shadow(ctx, 0, p.radius + 4, p.radius, 6);
+
+    // Aim indicator
+    if (aimAngle !== null) {
+      ctx.strokeStyle = 'rgba(127,255,92,0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(aimAngle) * 60, Math.sin(aimAngle) * 60);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.rotate(p.angle);
+
+    // Butt (back) — inflates when charging
+    const butt = 10 + p.buttInflate * 16;
+    const buttGrad = ctx.createRadialGradient(-p.radius, 0, 0, -p.radius, 0, butt);
+    buttGrad.addColorStop(0, tacoMode ? '#ffaa00' : '#6bcf4a');
+    buttGrad.addColorStop(1, tacoMode ? '#ff6600' : '#3d8a2a');
+    ctx.fillStyle = buttGrad;
+    ctx.beginPath();
+    ctx.ellipse(-p.radius + 2, 0, butt * 0.85, butt, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (p.buttInflate > 0.4) {
+      ctx.font = `${12 + p.buttInflate * 14}px system-ui`;
+      ctx.fillText('💨', -p.radius - butt * 0.5, -butt * 0.6);
+    }
+
+    // Body
+    const bod = ctx.createRadialGradient(-4, -4, 0, 0, 0, p.radius);
+    bod.addColorStop(0, tacoMode ? '#ff8844' : '#9aff6a');
+    bod.addColorStop(0.7, tacoMode ? '#cc4400' : '#5cb83a');
+    bod.addColorStop(1, tacoMode ? '#992200' : '#2d7a1a');
+    ctx.fillStyle = bod;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.radius, p.radius * 1.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bean suit pattern
+    if (!tacoMode) {
+      ctx.fillStyle = 'rgba(107,58,31,0.5)';
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.ellipse(i * 8, i * 4, 4, 5, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.rotate(-p.angle);
+
+    // Head
+    ctx.fillStyle = '#ffdbac';
+    ctx.beginPath();
+    ctx.arc(0, -6, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cheeks inflate when charging
+    const cheek = 4 + p.buttInflate * 6;
+    ctx.fillStyle = '#ff9999';
+    ctx.beginPath();
+    ctx.ellipse(-10, 0, cheek, cheek * 0.7, 0, 0, Math.PI * 2);
+    ctx.ellipse(10, 0, cheek, cheek * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes — mischievous
+    ctx.fillStyle = '#222';
+    ctx.beginPath();
+    ctx.ellipse(-5, -8, 3.5, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(5, -8, 3.5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(-4, -9, 1.2, 0, Math.PI * 2);
+    ctx.arc(6, -9, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Grin
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, -2, 7, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+
+    if (tacoMode) {
+      ctx.font = '20px system-ui';
+      ctx.fillText('🌮', 0, -28);
+    }
+
+    // Hero cape
+    if (!tacoMode) {
+      ctx.fillStyle = 'rgba(127,255,92,0.3)';
+      ctx.beginPath();
+      ctx.moveTo(-8, 4);
+      ctx.quadraticCurveTo(-20, 20 + Math.sin(T() * 8) * 4, -14, 30);
+      ctx.lineTo(14, 30);
+      ctx.quadraticCurveTo(20, 20 + Math.sin(T() * 8 + 1) * 4, 8, 4);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawGasCloud(ctx, c) {
+    const alpha = (c.life / c.maxLife) * 0.65;
+    const wisp = Math.sin(T() * 4 + c.x) * 0.1;
+
+    for (let layer = 0; layer < 3; layer++) {
+      const r = c.radius * (1 - layer * 0.2);
+      const grad = ctx.createRadialGradient(
+        c.x + wisp * 10, c.y, 0,
+        c.x, c.y, r
+      );
+      if (c.rainbow) {
+        const hue = (T() * 80 + layer * 60 + c.x) % 360;
+        grad.addColorStop(0, `hsla(${hue}, 85%, 55%, ${alpha})`);
+        grad.addColorStop(0.5, `hsla(${hue + 40}, 70%, 45%, ${alpha * 0.5})`);
+      } else {
+        grad.addColorStop(0, `hsla(${55 + layer * 10}, 75%, ${42 + layer * 8}%, ${alpha})`);
+        grad.addColorStop(0.6, `hsla(45, 60%, 35%, ${alpha * 0.4})`);
+      }
+      grad.addColorStop(1, 'transparent');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(c.x + layer * 3, c.y - layer * 2, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Stink lines
+    ctx.strokeStyle = `rgba(80,120,40,${alpha * 0.6})`;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const a = T() * 2 + i * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(c.x + Math.cos(a) * c.radius * 0.5, c.y + Math.sin(a) * c.radius * 0.5);
+      ctx.quadraticCurveTo(
+        c.x + Math.cos(a) * c.radius * 0.9, c.y + Math.sin(a) * c.radius * 0.9 - 10,
+        c.x + Math.cos(a + 0.3) * c.radius * 1.1, c.y + Math.sin(a + 0.3) * c.radius * 1.1 - 20
+      );
+      ctx.stroke();
+    }
+  }
+
+  function drawParticle(ctx, p) {
+    const a = p.life / p.maxLife;
+    ctx.globalAlpha = a;
+    if (p.emoji) {
+      ctx.font = `${p.size * 2}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.fillText(p.emoji, p.x, p.y);
+    } else {
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+      g.addColorStop(0, p.color);
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawComicBurst(ctx, b) {
+    const a = b.life / b.maxLife;
+    const scale = b.scale * (1 + (1 - a) * 0.3);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.rotation);
+    ctx.globalAlpha = a;
+    ctx.scale(scale, scale);
+
+    // Star burst background
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const r = i % 2 === 0 ? 38 : 26;
+      const px = Math.cos(ang) * r;
+      const py = Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = `bold ${b.fontSize || 18}px Impact, system-ui, sans-serif`;
+    ctx.fillStyle = b.color || '#e63946';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(b.text, 0, 0);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFloatingText(ctx, t) {
+    const a = t.life / t.maxLife;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = `bold ${18 * t.scale}px Impact, system-ui, sans-serif`;
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 3;
+    ctx.strokeText(t.text, t.x, t.y);
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.text, t.x, t.y);
+    ctx.restore();
+  }
+
+  return {
+    drawRoom, drawFurniture, drawFan, drawBean,
+    drawGuest, drawDog, drawPlayer, drawGasCloud,
+    drawParticle, drawComicBurst, drawFloatingText,
+  };
+})();
+</script><script>/**
  * TOOT COMMANDO — Mobile-only 2D stealth-fart game (touch controls)
  */
 (() => {
@@ -809,18 +1390,41 @@ const AudioEngine = (() => {
   let dogs = [];
   let furniture = [];
   let floatingTexts = [];
+  let comicBursts = [];
   let waveTimer = 0;
+
+  const COMIC_FARTS = [
+    'PFFT!', 'BRAAAP!', 'SPLORT!', 'PHBBBT!', 'BRRRT!', 'PPPFFFFT!',
+    'TOOT!', 'BLARP!', 'FWOOMP!', 'SKRT!', 'HONK!', 'BLEGH!',
+  ];
 
   const GUEST_NAMES = [
     'Baron von Snoot', 'Lady Windemere', 'Sir Reginald', 'Countess Pomp',
     'Duke Flatula', 'Madame Bouquet', 'Lord Stiffupper', 'Princess Gassy',
     'Chef Beanington', 'Detective Noseworthy', 'Aunt Mildred', 'Uncle Herb',
+    'The Queen\'s Cousin', 'Professor Sniff', 'Karen (she complains)',
   ];
 
   const GUEST_QUOTES = [
-    'Did someone...?', 'How dreadful!', 'My pearls!', 'The AUDACITY!',
-    'Was that YOU?!', 'I need fresh air!', 'Unbelievable!', 'Good heavens!',
-    'Someone open a window!', 'This is a formal event!', 'I blame the dog!',
+    'GOOD LORD!', 'My heirloom nose!', 'I taste it in my soul!',
+    'Was that a HUMAN?!', 'Security!!', 'Not the silk drapes!',
+    'I blame the hors d\'oeuvres!', 'This is assault!', 'MY NOSE HAIRS!',
+    'Cancel the wedding!', 'I need a new face!', 'Call the Pope!',
+    'That was WET!', 'I felt the breeze!', 'Biohazard!!!',
+    'Darling, I\'m leaving!', 'My monocle fogged!', 'ABSOLUTELY NOT!',
+  ];
+
+  const BUSTED_MSGS = [
+    'Everyone knows it was you. The party is ruined forever.',
+    'Aunt Mildred disowned you on the spot.',
+    'They added your face to the "Do Not Toot" registry.',
+    'The dog identified you in a police lineup.',
+    'You\'ve been banned from all bean-related events.',
+  ];
+
+  const FUNNY_TOASTS = [
+    'Nice cheek control!', 'That was moist!', 'Chemical warfare detected!',
+    'Stealth toot master!', 'The plants are wilting!', 'Chef is impressed!',
   ];
 
   // ─── Entity factories ───────────────────────────────────────────
@@ -841,18 +1445,24 @@ const AudioEngine = (() => {
 
   function createGuest(x, y) {
     const facing = Math.random() < 0.5 ? 1 : -1;
+    const hue = Math.random() * 60 + 200;
     return {
       x, y,
       vx: 0, vy: 0,
-      radius: 20,
+      radius: 22,
       facing,
       angle: facing > 0 ? 0 : Math.PI,
-      state: 'idle', // idle, sniff, flee, stunned
+      state: 'idle',
       stateTimer: 0,
       name: GUEST_NAMES[Math.floor(Math.random() * GUEST_NAMES.length)],
       suspicion: 0,
       gasExposure: 0,
-      color: `hsl(${Math.random() * 60 + 200}, 50%, 65%)`,
+      suitDark: `hsl(${hue}, 45%, 25%)`,
+      suitLight: `hsl(${hue}, 50%, 40%)`,
+      hairColor: `hsl(${Math.random() * 40}, 40%, ${20 + Math.random() * 20}%)`,
+      fancy: Math.random() < 0.4,
+      bubbleText: '',
+      bubbleTimer: 0,
       speed: 80 + wave * 10,
       wobble: Math.random() * Math.PI * 2,
     };
@@ -938,7 +1548,21 @@ const AudioEngine = (() => {
 
     player = createPlayer();
     AudioEngine.waveStart();
-    showToast(`WAVE ${wave} — Clear the room!`);
+    showToast(`WAVE ${wave} — Crop-dust the snobs!`);
+  }
+
+  function addComicBurst(x, y, text, color = '#e63946', fontSize = 22) {
+    comicBursts.push({
+      x, y, text, color, fontSize,
+      life: 1.2, maxLife: 1.2,
+      scale: 0.6 + Math.random() * 0.3,
+      rotation: (Math.random() - 0.5) * 0.5,
+    });
+  }
+
+  function guestSay(g, text) {
+    g.bubbleText = text;
+    g.bubbleTimer = 2.5;
   }
 
   // ─── Fart mechanics ───────────────────────────────────────────────
@@ -997,6 +1621,20 @@ const AudioEngine = (() => {
     player.buttInflate = 1;
     shake = 3 + tier * 2;
 
+    const comic = silent ? 'shh~' : COMIC_FARTS[Math.floor(Math.random() * COMIC_FARTS.length)];
+    const colors = ['#e63946', '#ff6b35', '#7fff5c', '#ffd93d', '#ff6bcb'];
+    addComicBurst(
+      player.x + Math.cos(lastAimAngle) * 40,
+      player.y + Math.sin(lastAimAngle) * 40,
+      comic,
+      rainbow ? '#ff00ff' : colors[Math.floor(Math.random() * colors.length)],
+      18 + tier * 6
+    );
+
+    if (!silent && Math.random() < 0.3) {
+      showToast(FUNNY_TOASTS[Math.floor(Math.random() * FUNNY_TOASTS.length)]);
+    }
+
     const { nx, ny } = getAimDirection();
 
     // Recoil
@@ -1020,6 +1658,7 @@ const AudioEngine = (() => {
 
     // Burst particles
     const pCount = 15 + tier * 10 + (rainbow ? 30 : 0);
+    const emojis = ['💨', '☁️', '💀', '🫧', '✨'];
     for (let i = 0; i < pCount; i++) {
       const a = Math.atan2(ny, nx) + (Math.random() - 0.5) * 1.5;
       const spd = power * (0.3 + Math.random() * 0.7);
@@ -1031,6 +1670,7 @@ const AudioEngine = (() => {
         life: 0.5 + Math.random() * 1,
         maxLife: 1.5,
         size: 3 + Math.random() * 6,
+        emoji: Math.random() < 0.15 ? emojis[Math.floor(Math.random() * emojis.length)] : null,
         color: rainbow
           ? `hsl(${Math.random() * 360}, 80%, 60%)`
           : `hsl(${60 + Math.random() * 40}, 70%, ${40 + Math.random() * 30}%)`,
@@ -1158,6 +1798,7 @@ const AudioEngine = (() => {
     guests.forEach((g) => {
       g.wobble += dt * 3;
       g.stateTimer -= dt;
+      if (g.bubbleTimer > 0) g.bubbleTimer -= dt;
 
       if (g.state === 'flee') {
         const dx = g.x - player.x;
@@ -1324,13 +1965,17 @@ const AudioEngine = (() => {
               g.state = 'sniff';
               g.stateTimer = 2;
               AudioEngine.guestGasp();
-              suspicion += 8;
+            guestSay(g, GUEST_QUOTES[Math.floor(Math.random() * GUEST_QUOTES.length)]);
+            addComicBurst(g.x, g.y - 40, 'PEE-YEW!', '#7fff5c', 16);
+            suspicion += 8;
             }
 
             if (g.gasExposure > 80) {
               g.state = 'flee';
               g.stateTimer = 5;
-              addFloatingText(g.x, g.y - 40, GUEST_QUOTES[Math.floor(Math.random() * GUEST_QUOTES.length)], '#ff6bcb');
+              const quote = GUEST_QUOTES[Math.floor(Math.random() * GUEST_QUOTES.length)];
+              guestSay(g, quote);
+              addFloatingText(g.x, g.y - 50, quote, '#ff6bcb', 1.1);
             }
           }
         }
@@ -1410,9 +2055,14 @@ const AudioEngine = (() => {
   function updateFloatingTexts(dt) {
     floatingTexts.forEach((t) => {
       t.life -= dt;
-      t.y -= 40 * dt;
+      t.y -= 50 * dt;
     });
     floatingTexts = floatingTexts.filter((t) => t.life > 0);
+  }
+
+  function updateComicBursts(dt) {
+    comicBursts.forEach((b) => { b.life -= dt; });
+    comicBursts = comicBursts.filter((b) => b.life > 0);
   }
 
   function updateCombo(dt) {
@@ -1433,299 +2083,11 @@ const AudioEngine = (() => {
 
   function checkGameOver() {
     if (suspicion >= 100) {
-      endGame(false, 'Everyone knows it was you. The party is ruined.');
+      endGame(false, BUSTED_MSGS[Math.floor(Math.random() * BUSTED_MSGS.length)]);
     }
   }
 
-  // ─── Rendering ────────────────────────────────────────────────────
-
-  function drawRoom() {
-    // Floor
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#3d2b5e');
-    grad.addColorStop(1, '#2a1f3d');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-
-    // Floor pattern
-    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 40) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    }
-    for (let y = 0; y < H; y += 40) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
-
-    // Chandelier
-    ctx.fillStyle = 'rgba(255,215,0,0.15)';
-    ctx.beginPath();
-    ctx.arc(W / 2, 30, 25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,215,0,0.4)';
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + performance.now() / 2000;
-      ctx.beginPath();
-      ctx.arc(W / 2 + Math.cos(a) * 20, 30 + Math.sin(a) * 10, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  function drawFurniture(f) {
-    ctx.save();
-    ctx.translate(f.x + f.w / 2, f.y + f.h / 2);
-    ctx.rotate(f.angle);
-    const colors = {
-      table: '#6b4423',
-      sofa: '#4a3060',
-      buffet: '#5c4033',
-      plant: '#2d5a27',
-    };
-    ctx.fillStyle = colors[f.type] || '#555';
-    ctx.fillRect(-f.w / 2, -f.h / 2, f.w, f.h);
-
-    if (f.type === 'plant') {
-      ctx.fillStyle = '#4ade80';
-      ctx.beginPath();
-      ctx.arc(0, -f.h / 2 - 10, 18, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (f.type === 'table') {
-      ctx.fillStyle = 'rgba(255,215,0,0.3)';
-      ctx.fillRect(-f.w / 4, -f.h / 2 - 5, f.w / 2, 8);
-    }
-    ctx.restore();
-  }
-
-  function drawFan(f) {
-    ctx.save();
-    ctx.translate(f.x, f.y);
-    if (f.knocked) ctx.rotate(f.wobble * Math.sin(performance.now() / 100));
-
-    // Stand
-    ctx.fillStyle = '#888';
-    ctx.fillRect(-3, 0, 6, 20);
-
-    // Blades
-    ctx.save();
-    ctx.rotate(f.knocked ? f.spin : performance.now() / 500);
-    for (let i = 0; i < 3; i++) {
-      ctx.rotate((Math.PI * 2) / 3);
-      ctx.fillStyle = f.knocked ? '#ff6bcb' : '#aaa';
-      ctx.beginPath();
-      ctx.ellipse(0, -18, 6, 18, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Center
-    ctx.fillStyle = '#666';
-    ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (f.knocked) {
-      ctx.fillStyle = '#ffd93d';
-      ctx.font = 'bold 10px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('💨', 0, -30);
-    }
-    ctx.restore();
-  }
-
-  function drawBean(b) {
-    if (b.collected) return;
-    const bob = Math.sin(b.bob) * 3;
-    ctx.save();
-    ctx.translate(b.x, b.y + bob);
-    ctx.fillStyle = '#8B4513';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 8, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#5C2E0A';
-    ctx.beginPath();
-    ctx.ellipse(-2, -2, 3, 4, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = '10px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🫘', 0, -14);
-    ctx.restore();
-  }
-
-  function drawGuest(g) {
-    ctx.save();
-    ctx.translate(g.x, g.y);
-
-    // Body
-    ctx.fillStyle = g.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, g.radius, g.radius * 1.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Head
-    ctx.fillStyle = '#f5d0a9';
-    ctx.beginPath();
-    ctx.arc(g.facing * 8, -g.radius - 8, 12, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eyes
-    const eyeX = g.facing * 10;
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(eyeX - 3, -g.radius - 10, 2, 0, Math.PI * 2);
-    ctx.arc(eyeX + 3, -g.radius - 10, 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // State indicators
-    if (g.state === 'sniff') {
-      ctx.font = '14px sans-serif';
-      ctx.fillText('👃', 0, -g.radius - 28);
-    } else if (g.state === 'flee') {
-      ctx.font = '14px sans-serif';
-      ctx.fillText('😱', 0, -g.radius - 28);
-    } else if (g.gasExposure > 20) {
-      ctx.font = '12px sans-serif';
-      ctx.fillText('💀', 0, -g.radius - 28);
-    }
-
-    // Suspicion bar
-    if (g.suspicion > 10) {
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(-15, g.radius + 5, 30, 4);
-      ctx.fillStyle = `hsl(${120 - g.suspicion}, 80%, 50%)`;
-      ctx.fillRect(-15, g.radius + 5, 30 * (g.suspicion / 100), 4);
-    }
-
-    ctx.restore();
-  }
-
-  function drawDog(d) {
-    ctx.save();
-    ctx.translate(d.x, d.y);
-    ctx.rotate(d.angle);
-
-    ctx.fillStyle = d.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, d.radius, d.radius * 0.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Head
-    ctx.fillStyle = d.color;
-    ctx.beginPath();
-    ctx.arc(d.radius, 0, 10, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Ears
-    ctx.fillStyle = '#a08040';
-    ctx.beginPath();
-    ctx.ellipse(d.radius + 2, -8, 5, 8, 0.3, 0, Math.PI * 2);
-    ctx.ellipse(d.radius + 2, 8, 5, 8, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Nose
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(d.radius + 8, 0, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (d.state === 'track') {
-      ctx.font = '12px sans-serif';
-      ctx.fillText('👃', 0, -20);
-    }
-
-    ctx.restore();
-  }
-
-  function drawPlayer(p) {
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.angle);
-
-    // Body
-    ctx.fillStyle = tacoMode ? '#ff6b35' : p.color;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, p.radius, p.radius * 1.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Face (front)
-    ctx.rotate(-p.angle);
-    ctx.fillStyle = '#f5d0a9';
-    ctx.beginPath();
-    ctx.arc(0, -5, 14, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eyes
-    ctx.fillStyle = '#333';
-    ctx.beginPath();
-    ctx.arc(-5, -7, 3, 0, Math.PI * 2);
-    ctx.arc(5, -7, 3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Mischievous grin
-    ctx.strokeStyle = '#333';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -2, 6, 0.2, Math.PI - 0.2);
-    ctx.stroke();
-
-    // Butt (back)
-    ctx.rotate(p.angle);
-    const buttSize = 8 + p.buttInflate * 12;
-    ctx.fillStyle = tacoMode ? '#ffd93d' : '#5cb83a';
-    ctx.beginPath();
-    ctx.arc(-p.radius + 2, 0, buttSize, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (p.buttInflate > 0.5) {
-      ctx.font = `${10 + p.buttInflate * 8}px sans-serif`;
-      ctx.fillText('💨', -p.radius - 5, -buttSize);
-    }
-
-    if (tacoMode) {
-      ctx.font = '16px sans-serif';
-      ctx.fillText('🌮', 0, -25);
-    }
-
-    ctx.restore();
-  }
-
-  function drawGasCloud(c) {
-    const alpha = (c.life / c.maxLife) * 0.5;
-    const grad = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.radius);
-    if (c.rainbow) {
-      grad.addColorStop(0, `hsla(${(performance.now() / 10) % 360}, 80%, 60%, ${alpha})`);
-      grad.addColorStop(0.5, `hsla(${(performance.now() / 10 + 120) % 360}, 70%, 50%, ${alpha * 0.6})`);
-      grad.addColorStop(1, 'transparent');
-    } else {
-      grad.addColorStop(0, `hsla(80, 70%, 50%, ${alpha})`);
-      grad.addColorStop(0.6, `hsla(60, 60%, 40%, ${alpha * 0.4})`);
-      grad.addColorStop(1, 'transparent');
-    }
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawParticle(p) {
-    const alpha = p.life / p.maxLife;
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-
-  function drawFloatingText(t) {
-    const alpha = t.life / t.maxLife;
-    ctx.globalAlpha = alpha;
-    ctx.font = `bold ${16 * t.scale}px Impact, system-ui, sans-serif`;
-    ctx.fillStyle = t.color;
-    ctx.textAlign = 'center';
-    ctx.fillText(t.text, t.x, t.y);
-    ctx.globalAlpha = 1;
-  }
+  // ─── Rendering (delegates to Renderer) ────────────────────────────
 
   function updateUI() {
     ui.score.textContent = score;
@@ -1745,16 +2107,21 @@ const AudioEngine = (() => {
       if (shake < 0.1) shake = 0;
     }
 
-    drawRoom();
-    furniture.forEach(drawFurniture);
-    fans.forEach(drawFan);
-    beans.forEach(drawBean);
-    gasClouds.forEach(drawGasCloud);
-    guests.forEach(drawGuest);
-    dogs.forEach(drawDog);
-    if (player) drawPlayer(player);
-    particles.forEach(drawParticle);
-    floatingTexts.forEach(drawFloatingText);
+    Renderer.drawRoom(ctx, W, H);
+    furniture.forEach((f) => Renderer.drawFurniture(ctx, f));
+    fans.forEach((f) => Renderer.drawFan(ctx, f));
+    beans.forEach((b) => Renderer.drawBean(ctx, b));
+    gasClouds.forEach((c) => Renderer.drawGasCloud(ctx, c));
+    guests.forEach((g) => Renderer.drawGuest(ctx, g));
+    dogs.forEach((d) => Renderer.drawDog(ctx, d));
+    if (player) {
+      const aimLen = Math.hypot(aimInput.x, aimInput.y);
+      const aimAngle = aimLen > 0.15 ? Math.atan2(aimInput.y, aimInput.x) : null;
+      Renderer.drawPlayer(ctx, player, tacoMode, aimAngle);
+    }
+    particles.forEach((p) => Renderer.drawParticle(ctx, p));
+    comicBursts.forEach((b) => Renderer.drawComicBurst(ctx, b));
+    floatingTexts.forEach((t) => Renderer.drawFloatingText(ctx, t));
 
     ctx.restore();
     updateUI();
@@ -1772,6 +2139,7 @@ const AudioEngine = (() => {
     updateBeans(dt);
     updateParticles(dt);
     updateFloatingTexts(dt);
+    updateComicBursts(dt);
     updateCombo(dt);
     updateWave(dt);
     suspicion = Math.max(0, suspicion - 2 * dt);
@@ -1916,9 +2284,14 @@ const AudioEngine = (() => {
 
   // ─── Game flow ────────────────────────────────────────────────────
 
-  function startGame() {
+  async function startGame() {
     AudioEngine.init();
     AudioEngine.resume();
+    ui.btnStart.textContent = 'LOADING FARTS...';
+    ui.btnStart.disabled = true;
+    await AudioEngine.loadAll();
+    ui.btnStart.textContent = 'TAP TO PLAY';
+    ui.btnStart.disabled = false;
     AudioEngine.uiClick();
     score = 0;
     combo = 1;
@@ -1979,6 +2352,4 @@ const AudioEngine = (() => {
 
   requestAnimationFrame(loop);
 })();
-</script>
-</body>
-</html>
+</script></body></html>
