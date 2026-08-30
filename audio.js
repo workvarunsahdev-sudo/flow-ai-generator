@@ -96,6 +96,16 @@ const AudioEngine = (() => {
   }
 
   async function loadOne(def) {
+    // 1. Embedded base64 (always works, real recordings)
+    if (typeof SOUND_DATA !== 'undefined' && SOUND_DATA[def.name]) {
+      const src = `data:audio/mpeg;base64,${SOUND_DATA[def.name]}`;
+      const a = await tryLoadUrl(src);
+      if (a) {
+        clips.set(def.name, { src, pool: [a] });
+        return true;
+      }
+    }
+
     const candidates = [
       `sounds/${def.file}`,
       CDN + def.file,
@@ -214,7 +224,7 @@ const AudioEngine = (() => {
       return;
     }
     const banks = TIER_BANKS[Math.min(tier, 2)];
-    playClip(pickName(banks), { vol: 0.85 + tier * 0.1, tier });
+    playClip(pickName(banks), { vol: 1.0, tier });
     if (tier >= 1 && Math.random() < 0.5) {
       setTimeout(() => playClip(pickName(['tiny', 'wet']), { vol: 0.35, rate: 0.8, tier: 0 }), 70);
     }
